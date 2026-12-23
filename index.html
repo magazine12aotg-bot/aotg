@@ -248,5 +248,9 @@ r.style.transform=`translateY(${(1-up)*(1-up*.3)*670}px)`;f.style.opacity=Math.m
 m.style.transform=`scale(${.15+.85*k})`;m.style.opacity=Math.min(1,p*3.5);};
 let wait=false;addEventListener("scroll",()=>{if(!wait){wait=true;requestAnimationFrame(()=>{wait=false;move()})}},{passive:true});addEventListener("hashchange",move);move();})();
 </script>
+<script>
+window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
+</script>
+<script defer src="/_vercel/speed-insights/script.js"></script>
 </body>
 </html>

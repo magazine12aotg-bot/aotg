@@ -1,0 +1,12 @@
+{
+  "name": "aotg-magazine",
+  "version": "1.0.0",
+  "description": "Arabic astronomy magazine - daily space news",
+  "private": true,
+  "scripts": {
+    "build": "echo 'Static HTML - no build needed'"
+  },
+  "dependencies": {
+    "@vercel/speed-insights": "^1.0.12"
+  }
+}
