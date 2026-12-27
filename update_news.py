@@ -48,17 +48,24 @@ def arabic(text):
 
 def arabic_news(xml_bytes):
     items = []
-    for item in ET.fromstring(xml_bytes).findall("./channel/item")[:5]:
-        title = re.sub(r"^APOD:[^–:]*[–:]\s*", "", item.findtext("title", "").strip())
-        text = html.unescape(re.sub(r"<[^>]+>", " ", item.findtext("description", "")))
-        text = " ".join(text.split("The post ")[0].split())
+    found = ET.fromstring(xml_bytes).findall("./channel/item")
+    # real news first, "picture of the day" items only if fewer than five
+    found.sort(key=lambda i: i.findtext("title", "").startswith("APOD"))
+    for item in found[:5]:
+        raw = item.findtext("title", "").strip()
+        title = re.sub(r"^APOD:[^–:]*[–:]\s*", "", raw)
+        full = item.findtext("{http://purl.org/rss/1.0/modules/content/}encoded") or item.findtext("description", "")
+        text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", full)).split())
+        if raw.startswith("APOD"):  # its page menu is in the feed: keep only the explanation
+            text = text.partition("Explanation:")[2].strip()
+        text = text.split("The post ")[0].split("[…]")[0]
         summary = ""
         for sentence in re.split(r"(?<=[.!?]) ", text):
             if len((summary + sentence).encode()) > 450:
                 break
             summary += sentence + " "
         name = arabic(title)
-        body = arabic(summary.strip()) if summary else "اضغط على المصدر لقراءة التفاصيل بالإنجليزية."
+        body = arabic(summary.strip()) if summary.strip() else "اضغط على المصدر لقراءة التفاصيل بالإنجليزية."
         items.append({"t": name, "x": name, "b": body + "\n\n(ترجمة آلية)",
                       "s": "NASA", "u": item.findtext("link", "").strip()})
     today = (datetime.datetime.utcnow() + datetime.timedelta(hours=2)).date().isoformat()
