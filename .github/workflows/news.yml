@@ -22,5 +22,5 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "Update NASA headlines"
             git push
-            gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
-          fi
+      
+          
