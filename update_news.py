@@ -1,5 +1,5 @@
 """Builds nasa.html from NASA's news feed. Uses only the Python standard library."""
-import html, sys, urllib.request
+import datetime, html, json, os, re, subprocess, sys, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 
@@ -37,9 +37,42 @@ nav a{{color:#eef2ff}}
 </html>
 """
 
+def arabic(text):
+    query = urllib.parse.urlencode({"q": text, "langpair": "en|ar"})
+    with urllib.request.urlopen("https://api.mymemory.translated.net/get?" + query, timeout=30) as r:
+        data = json.load(r)
+    result = data["responseData"]["translatedText"]
+    if str(data["responseStatus"]) != "200" or "MYMEMORY WARNING" in result:
+        sys.exit("Translation failed, so yesterday's Arabic news is kept.")
+    return html.unescape(result)
+
+def arabic_news(xml_bytes):
+    items = []
+    for item in ET.fromstring(xml_bytes).findall("./channel/item")[:5]:
+        title = re.sub(r"^APOD:[^–:]*[–:]\s*", "", item.findtext("title", "").strip())
+        text = html.unescape(re.sub(r"<[^>]+>", " ", item.findtext("description", "")))
+        text = " ".join(text.split("The post ")[0].split())
+        summary = ""
+        for sentence in re.split(r"(?<=[.!?]) ", text):
+            if len((summary + sentence).encode()) > 450:
+                break
+            summary += sentence + " "
+        name = arabic(title)
+        body = arabic(summary.strip()) if summary else "اضغط على المصدر لقراءة التفاصيل بالإنجليزية."
+        items.append({"t": name, "x": name, "b": body + "\n\n(ترجمة آلية)",
+                      "s": "NASA", "u": item.findtext("link", "").strip()})
+    today = (datetime.datetime.utcnow() + datetime.timedelta(hours=2)).date().isoformat()
+    return {"date": today, "items": items}
+
 if __name__ == "__main__":
     request = urllib.request.Request(FEED, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(request, timeout=30) as response:
-        page = build(response.read())
+        xml = response.read()
+    page = build(xml)
+    news = arabic_news(xml)
     with open("nasa.html", "w", encoding="utf-8") as f:
         f.write(page)
+    with open("news.json", "w", encoding="utf-8") as f:
+        json.dump(news, f, ensure_ascii=False, indent=1)
+    if os.environ.get("GITHUB_ACTIONS"):  # so the workflow commits it too
+        subprocess.run(["git", "add", "news.json"], check=True)
