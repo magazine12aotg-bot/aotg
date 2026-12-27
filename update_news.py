@@ -37,14 +37,32 @@ nav a{{color:#eef2ff}}
 </html>
 """
 
+def fetch_json(url, params):
+    request = urllib.request.Request(url + "?" + urllib.parse.urlencode(params),
+                                     headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(request, timeout=30) as r:
+        return json.load(r)
+
 def arabic(text):
-    query = urllib.parse.urlencode({"q": text, "langpair": "en|ar"})
-    with urllib.request.urlopen("https://api.mymemory.translated.net/get?" + query, timeout=30) as r:
-        data = json.load(r)
-    result = data["responseData"]["translatedText"]
-    if str(data["responseStatus"]) != "200" or "MYMEMORY WARNING" in result:
-        sys.exit("Translation failed, so yesterday's Arabic news is kept.")
-    return html.unescape(result)
+    # 1) Google's free translation address (unofficial, so it can change)
+    try:
+        data = fetch_json("https://translate.googleapis.com/translate_a/single",
+                          {"client": "gtx", "sl": "en", "tl": "ar", "dt": "t", "q": text})
+        result = "".join(part[0] for part in data[0] if part[0])
+        if result:
+            return result
+    except Exception as error:
+        print("Google translation failed:", error)
+    # 2) MyMemory as a backup
+    try:
+        data = fetch_json("https://api.mymemory.translated.net/get",
+                          {"q": text, "langpair": "en|ar"})
+        result = data["responseData"]["translatedText"]
+        if str(data["responseStatus"]) == "200" and "MYMEMORY WARNING" not in result:
+            return html.unescape(result)
+    except Exception as error:
+        print("MyMemory translation failed:", error)
+    sys.exit("Translation failed, so yesterday's Arabic news is kept.")
 
 def arabic_news(xml_bytes):
     items = []
